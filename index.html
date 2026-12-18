@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>兑换码</title>
+<style>
+  :root{
+    --bg:#f4f5f7;
+    --card:#ffffff;
+    --text:#1b1c1f;
+    --muted:#8b9099;
+    --line:#e6e8eb;
+    --grey-bg:#f1f2f4;
+    --grey-text:#9aa0a8;
+    --red:#e5343a;
+    --red-soft:rgba(229,52,58,.10);
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh;
+    padding:0 0 96px;
+  }
+
+  /* 顶部 */
+  header{
+    position:sticky;top:0;z-index:20;
+    background:rgba(244,245,247,.86);
+    backdrop-filter:saturate(180%) blur(14px);
+    -webkit-backdrop-filter:saturate(180%) blur(14px);
+    padding:14px 18px 10px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+  }
+  h1{font-size:18px;font-weight:700;margin:0;letter-spacing:.2px}
+  .counts{display:flex;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+  .counts span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+  .counts b{font-weight:600;color:var(--text)}
+  .counts b.red{color:var(--red)}
+
+  /* 搜索 */
+  .searchbar{padding:0 18px 10px}
+  .searchbar input{
+    width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;
+    padding:11px 14px;font-size:15px;outline:none;color:var(--text);
+    transition:border-color .15s;
+  }
+  .searchbar input:focus{border-color:var(--red)}
+
+  /* 列表 */
+  main{padding:0 14px;display:flex;flex-direction:column;gap:10px}
+  .item{
+    background:var(--card);border-radius:var(--radius);
+    display:flex;align-items:stretch;overflow:hidden;
+    box-shadow:0 1px 2px rgba(20,25,35,.05), 0 1px 12px rgba(20,25,35,.03);
+    transition:background .18s ease, box-shadow .18s ease, transform .06s ease;
+    position:relative;
+  }
+  .item:active{transform:scale(.995)}
+  .item.redeemed{background:var(--red);box-shadow:0 2px 14px rgba(229,52,58,.28)}
+  .item.redeemed .code{color:#fff}
+  .item.redeemed .sub{color:rgba(255,255,255,.78)}
+  .item.redeemed .copy-hint{color:rgba(255,255,255,.72)}
+
+  .tap{flex:1;display:flex;align-items:center;gap:12px;padding:15px 14px;min-width:0;user-select:none}
+  .status{
+    flex:none;width:8px;height:8px;border-radius:50%;
+    background:#c9ced6;transition:background .18s;
+  }
+  .item.redeemed .status{background:#fff}
+  .texts{flex:1;min-width:0}
+  .code{
+    font-size:17px;font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+    letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    color:var(--text);transition:color .18s;
+  }
+  .item.redeemed .code{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:rgba(255,255,255,.55)}
+  .sub{font-size:12px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .copy-hint{
+    font-size:11px;color:#b9bec6;white-space:nowrap;flex:none;
+    transition:color .18s;
+  }
+
+  .check{
+    flex:none;width:56px;display:flex;align-items:center;justify-content:center;
+    border:0;background:transparent;cursor:pointer;
+    color:#c3c8d0;font-size:0;transition:color .18s, background .18s;
+  }
+  .check::before{
+    content:"";width:26px;height:26px;border-radius:50%;
+    border:2px solid currentColor;
+    background:no-repeat center / 15px 15px;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4.5 12.5l5 5 10-11' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-size:0 0;
+    transition:background-size .18s ease, border-color .18s ease, background-color .18s;
+  }
+  .item.redeemed .check{color:#fff}
+  .item.redeemed .check::before{background-size:15px 15px;background-color:rgba(255,255,255,.16)}
+  .check:active{background:rgba(0,0,0,.03)}
+
+  .empty{
+    text-align:center;color:var(--muted);padding:60px 20px;font-size:14px;line-height:1.9;
+  }
+  .empty button{margin-top:12px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 18px;font-size:14px;color:var(--text);cursor:pointer}
+
+  /* 底部操作栏 */
+  footer{
+    position:fixed;left:0;right:0;bottom:0;z-index:30;
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top, var(--bg) 55%, rgba(244,245,247,0));
+    display:flex;gap:10px;
+  }
+  footer button{
+    flex:1;border:0;border-radius:14px;padding:14px 10px;font-size:15px;font-weight:600;
+    background:#1b1c1f;color:#fff;cursor:pointer;transition:opacity .15s, transform .06s;
+  }
+  footer button.light{background:#fff;color:#1b1c1f;box-shadow:0 1px 6px rgba(20,25,35,.08)}
+  footer button:active{transform:scale(.985);opacity:.9}
+
+  /* toast */
+  #toast{
+    position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);
+    background:rgba(28,30,34,.92);color:#fff;font-size:13px;
+    padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;
+    transition:opacity .2s, transform .2s;z-index:99;white-space:nowrap;max-width:90vw;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* 首次引导 */
+  .hint{
+    margin:0 14px 6px;padding:10px 12px;border-radius:12px;background:#fff7e6;border:1px solid #ffe2a8;
+    color:#8a5a00;font-size:12.5px;line-height:1.6;display:none;
+  }
+  .hint.show{display:block}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>兑换码</h1>
+  <div class="counts">
+    <span>已领 <b class="red" id="cRed">0</b></span>
+    <span>剩余 <b id="cGrey">0</b></span>
+  </div>
+</header>
+
+<div class="searchbar">
+  <input id="q" type="search" placeholder="搜索兑换码…" autocomplete="off" inputmode="search">
+</div>
+
+<div class="hint" id="hint">点一下代码即复制；点右侧圆圈标记“已领”。这个页面会把状态记在手机里，下次打开还在。</div>
+
+<main id="list"></main>
+
+<footer>
+  <button class="light" id="btnResetAll">全部重置</button>
+  <button id="btnAdd">添加兑换码</button>
+</footer>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "redeem_codes_v1";
+
+  // ====== 兑换码数据 ======
+  // 在这里填入你的兑换码，一行一个。示例数据请替换。
+  var DEFAULT_CODES = [
+    "yqzddzqd",
+    "dzqd1218",
+    "dongzhi666",
+    "fudao888",
+    "naxiang66",
+    "ruixue99",
+    "yqqd1218",
+    "fengnian88",
+    "suian999",
+    "hongyun888",
+    "jixing66",
+    "xiqi88",
+    "tianfu99",
+    "shunyi66",
+    "liansheng666",
+    "kaixuan999",
+    "66kaiyun",
+    "jucai888",
+    "88cifu",
+    "99xile",
+    "666dajie",
+    "888baofu",
+    "88caishen",
+    "dalao666",
+    "99wanfu",
+    "66nuanyang",
+    "99kangning",
+    "88yingfu",
+    "999yuanman"
+  ];
+
+  var state = { codes: [], redeemed: {} };
+
+  var $list = document.getElementById("list");
+  var $q = document.getElementById("q");
+  var $cRed = document.getElementById("cRed");
+  var $cGrey = document.getElementById("cGrey");
+  var $toast = document.getElementById("toast");
+  var $hint = document.getElementById("hint");
+
+  function load(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        var p = JSON.parse(raw);
+        state.codes = Array.isArray(p.codes) ? p.codes : DEFAULT_CODES.slice();
+        state.redeemed = p.redeemed && typeof p.redeemed === "object" ? p.redeemed : {};
+      } else {
+        state.codes = DEFAULT_CODES.slice();
+        state.redeemed = {};
+      }
+    }catch(e){
+      state.codes = DEFAULT_CODES.slice();
+      state.redeemed = {};
+    }
+    if(!state.codes.length){ state.codes = DEFAULT_CODES.slice(); }
+  }
+
+  function save(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+  }
+
+  function toast(msg){
+    $toast.textContent = msg;
+    $toast.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ $toast.classList.remove("show"); }, 1500);
+  }
+
+  function copyText(text){
+    return new Promise(function(resolve){
+      // 现代浏览器 + 本地文件都可用
+      if(navigator.clipboard && window.isSecureContext){
+        navigator.clipboard.writeText(text).then(function(){ resolve(true); }, function(){ resolve(fallback(text)); });
+      } else {
+        resolve(fallback(text));
+      }
+    });
+  }
+  function fallback(text){
+    try{
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    }catch(e){ return false; }
+  }
+
+  function updateCounts(){
+    var total = state.codes.length;
+    var red = 0;
+    for(var i=0;i<state.codes.length;i++){ if(state.redeemed[state.codes[i]]) red++; }
+    $cRed.textContent = red;
+    $cGrey.textContent = total - red;
+  }
+
+  function render(){
+    var kw = $q.value.trim().toLowerCase();
+    while($list.firstChild){ $list.removeChild($list.firstChild); }
+
+    if(!state.codes.length){
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.innerHTML = "还没有兑换码<br>点下面的“添加兑换码”开始";
+      $list.appendChild(empty);
+      updateCounts();
+      return;
+    }
+
+    var shown = 0;
+    state.codes.forEach(function(code, idx){
+      if(kw && code.toLowerCase().indexOf(kw) === -1) return;
+      shown++;
+
+      var item = document.createElement("div");
+      item.className = "item" + (state.redeemed[code] ? " redeemed" : "");
+      item.dataset.code = code;
+
+      // 点击复制区域
+      var tap = document.createElement("div");
+      tap.className = "tap";
+      tap.setAttribute("role","button");
+      tap.setAttribute("tabindex","0");
+      tap.setAttribute("aria-label","复制兑换码 " + code);
+
+      var dot = document.createElement("div");
+      dot.className = "status";
+
+      var texts = document.createElement("div");
+      texts.className = "texts";
+
+      var codeEl = document.createElement("div");
+      codeEl.className = "code";
+      codeEl.textContent = code;
+
+      var subEl = document.createElement("div");
+      subEl.className = "sub";
+      subEl.textContent = state.redeemed[code] ? "已领取" : "未领取";
+
+      texts.appendChild(codeEl);
+      texts.appendChild(subEl);
+
+      var hintEl = document.createElement("div");
+      hintEl.className = "copy-hint";
+      hintEl.textContent = "点击复制";
+
+      tap.appendChild(dot);
+      tap.appendChild(texts);
+      tap.appendChild(hintEl);
+
+      var onCopy = function(){
+        copyText(code).then(function(ok){
+          if(ok){ toast("已复制：" + code); }
+          else { toast("复制失败，请长按文字手动复制"); }
+        });
+      };
+      tap.addEventListener("click", onCopy);
+      tap.addEventListener("keydown", function(e){
+        if(e.key === "Enter" || e.key === " "){ e.preventDefault(); onCopy(); }
+      });
+
+      // 右侧勾选圆圈
+      var check = document.createElement("button");
+      check.className = "check";
+      check.type = "button";
+      check.setAttribute("aria-label", "切换领取状态");
+      check.addEventListener("click", function(e){
+        e.stopPropagation();
+        state.redeemed[code] = !state.redeemed[code];
+        if(!state.redeemed[code]){ delete state.redeemed[code]; }
+        save();
+        render();
+        toast(state.redeemed[code] ? "已标记为已领" : "已标记为未领");
+      });
+
+      item.appendChild(tap);
+      item.appendChild(check);
+      $list.appendChild(item);
+    });
+
+    if(shown === 0 && kw){
+      var none = document.createElement("div");
+      none.className = "empty";
+      none.textContent = "没有匹配的兑换码";
+      $list.appendChild(none);
+    }
+    updateCounts();
+  }
+
+  // 搜索
+  $q.addEventListener("input", render);
+
+  // 重置
+  document.getElementById("btnResetAll").addEventListener("click", function(){
+    if(!confirm("把所有兑换码都标回“未领”？")) return;
+    state.redeemed = {};
+    save();
+    render();
+    toast("已全部重置为未领");
+  });
+
+  // 添加
+  document.getElementById("btnAdd").addEventListener("click", function(){
+    var v = prompt("输入兑换码（多个用空格、逗号或换行分隔）：");
+    if(!v) return;
+    var parts = v.split(/[\s,，;；]+/).filter(Boolean);
+    if(!parts.length) return;
+    parts.forEach(function(p){
+      if(state.codes.indexOf(p) === -1) state.codes.push(p);
+    });
+    save();
+    render();
+    toast("已添加 " + parts.length + " 个兑换码");
+  });
+
+  // 首次提示
+  try{
+    if(!localStorage.getItem("redeem_codes_hint_shown")){
+      $hint.classList.add("show");
+      localStorage.setItem("redeem_codes_hint_shown","1");
+      setTimeout(function(){ $hint.classList.remove("show"); }, 12000);
+    }
+  }catch(e){}
+
+  load();
+  render();
+
+  // 暴露给调试/测试
+  window.__redeemApp = { state: state, render: render, save: save };
+})();
+</script>
+</body>
+</html>
